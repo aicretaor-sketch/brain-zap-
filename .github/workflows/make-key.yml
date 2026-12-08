@@ -1,0 +1,22 @@
+name: Make Keystore
+on:
+  workflow_dispatch:
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Generate Keystore
+        run: |
+          keytool -genkey -v -keystore brainzap.jks -keyalg RSA -keysize 2048 -validity 10000 -alias brainzap -storepass BrainZap@2026 -keypass BrainZap@2026 -dname "CN=Yash Sharma, O=BrainZap, C=IN"
+          base64 -w 0 brainzap.jks > keystore_base64.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: my-secret-keystore
+          path: |
+            brainzap.jks
+            keystore_base64.txt
+
