@@ -1,6 +1,5 @@
 package __PACKAGE__;
 
-import android.content.Context;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -11,44 +10,46 @@ import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
-import com.startapp.sdk.ads.banner.Banner;
-import com.startapp.sdk.adsbase.Ad;
-import com.startapp.sdk.adsbase.StartAppAd;
-import com.startapp.sdk.adsbase.StartAppSDK;
-import com.startapp.sdk.adsbase.adlisteners.AdDisplayListener;
-import com.startapp.sdk.adsbase.adlisteners.AdEventListener;
-import com.startapp.sdk.adsbase.adlisteners.VideoListener;
+import com.unity3d.ads.IUnityAdsInitializationListener;
+import com.unity3d.ads.IUnityAdsLoadListener;
+import com.unity3d.ads.IUnityAdsShowListener;
+import com.unity3d.ads.UnityAds;
+import com.unity3d.ads.UnityAdsShowOptions;
+import com.unity3d.ads.metadata.MetaData;
+import com.unity3d.services.banners.BannerErrorInfo;
+import com.unity3d.services.banners.BannerView;
+import com.unity3d.services.banners.UnityBannerSize;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
-/** Start.io (StartApp) ads for the Brain Zap game: init, banner, interstitial, rewarded. */
+/** Unity Ads for the Brain Zap game: init, banner, interstitial, rewarded. */
 @CapacitorPlugin(name = "Startio")
 public class StartioPlugin extends Plugin {
 
-    private Banner banner;
+    private static final String BANNER_ID = "BP_Banner_Android";
+    private static final String INTERSTITIAL_ID = "BP_Interstitial_Android";
+    private static final String REWARDED_ID = "BP_Rewarded_Android";
+
+    private BannerView banner;
 
     @PluginMethod
     public void init(final PluginCall call) {
-        final String appId = call.getString("appId");
+        final String gameId = call.getString("appId", "800526164");
         final boolean testing = Boolean.TRUE.equals(call.getBoolean("testing", false));
-        if (appId == null || appId.isEmpty()) {
-            call.reject("appId missing");
-            return;
-        }
         getActivity().runOnUiThread(new Runnable() {
             @Override
             public void run() {
                 try {
-                    StartAppSDK.setTestAdsEnabled(testing);
-                    StartAppSDK.initParams(getContext(), appId)
-                            .setReturnAdsEnabled(false)
-                            .setCallback(new Runnable() {
-                                @Override
-                                public void run() {
-                                    notifyListeners("ready", new JSObject());
-                                }
-                            })
-                            .init();
+                    UnityAds.initialize(getContext().getApplicationContext(), gameId, testing, new IUnityAdsInitializationListener() {
+                        @Override
+                        public void onInitializationComplete() {
+                            notifyListeners("ready", new JSObject());
+                        }
+
+                        @Override
+                        public void onInitializationFailed(UnityAds.UnityAdsInitializationError error, String message) {
+                        }
+                    });
                     call.resolve();
                 } catch (Throwable t) {
                     call.reject("init failed: " + t.getMessage());
@@ -57,16 +58,14 @@ public class StartioPlugin extends Plugin {
         });
     }
 
-    /** personalized=true means the user allowed personalised ads. */
     @PluginMethod
     public void setConsent(PluginCall call) {
         boolean granted = Boolean.TRUE.equals(call.getBoolean("personalized", false));
         try {
-            StartAppSDK.class
-                    .getMethod("setUserConsent", Context.class, String.class, long.class, boolean.class)
-                    .invoke(null, getContext(), "pas", System.currentTimeMillis(), granted);
+            MetaData gdprMetaData = new MetaData(getContext());
+            gdprMetaData.set("gdpr.consent", granted);
+            gdprMetaData.commit();
         } catch (Throwable ignored) {
-            // older/newer SDK without this method: ignore
         }
         call.resolve();
     }
@@ -77,23 +76,29 @@ public class StartioPlugin extends Plugin {
             @Override
             public void run() {
                 if (banner == null) {
-                    banner = new Banner(getActivity());
+                    banner = new BannerView(getActivity(), BANNER_ID, new UnityBannerSize(320, 50));
+                    banner.setListener(new BannerView.IListener() {
+                        @Override
+                        public void onBannerLoaded(BannerView bannerAdView) {
+                            float d = getContext().getResources().getDisplayMetrics().density;
+                            int h = bannerAdView.getHeight() > 0 ? Math.round(bannerAdView.getHeight() / d) : 50;
+                            JSObject o = new JSObject();
+                            o.put("height", h);
+                            notifyListeners("bannerSize", o);
+                        }
+
+                        @Override public void onBannerShown(BannerView bannerAdView) { }
+                        @Override public void onBannerClick(BannerView bannerAdView) { }
+                        @Override public void onBannerFailedToLoad(BannerView bannerAdView, BannerErrorInfo errorInfo) { }
+                        @Override public void onBannerLeftApplication(BannerView bannerAdView) { }
+                    });
                     FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
                     ViewGroup root = (ViewGroup) getActivity().findViewById(android.R.id.content);
                     root.addView(banner, lp);
-                    banner.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
-                        @Override
-                        public void onLayoutChange(View v, int l, int t, int r, int b,
-                                                   int ol, int ot, int or, int ob) {
-                            float d = getContext().getResources().getDisplayMetrics().density;
-                            JSObject o = new JSObject();
-                            o.put("height", Math.round((b - t) / d));
-                            notifyListeners("bannerSize", o);
-                        }
-                    });
+                    banner.load();
                 }
                 banner.setVisibility(View.VISIBLE);
                 call.resolve();
@@ -107,6 +112,7 @@ public class StartioPlugin extends Plugin {
             @Override
             public void run() {
                 if (banner != null) {
+                    banner.destroy();
                     ViewGroup parent = (ViewGroup) banner.getParent();
                     if (parent != null) parent.removeView(banner);
                     banner = null;
@@ -124,21 +130,20 @@ public class StartioPlugin extends Plugin {
         getActivity().runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                final StartAppAd ad = new StartAppAd(getActivity());
                 final AtomicBoolean done = new AtomicBoolean(false);
-                ad.loadAd(StartAppAd.AdMode.AUTOMATIC, new AdEventListener() {
+                UnityAds.load(INTERSTITIAL_ID, new IUnityAdsLoadListener() {
                     @Override
-                    public void onReceiveAd(Ad a) {
-                        ad.showAd(new AdDisplayListener() {
-                            @Override public void adHidden(Ad x) { finish(call, done, true, false); }
-                            @Override public void adDisplayed(Ad x) { }
-                            @Override public void adClicked(Ad x) { }
-                            @Override public void adNotDisplayed(Ad x) { finish(call, done, false, false); }
+                    public void onUnityAdsAdLoaded(String placementId) {
+                        UnityAds.show(getActivity(), placementId, new UnityAdsShowOptions(), new IUnityAdsShowListener() {
+                            @Override public void onUnityAdsShowFailure(String p, UnityAds.UnityAdsShowError e, String m) { finish(call, done, false, false); }
+                            @Override public void onUnityAdsShowStart(String p) { }
+                            @Override public void onUnityAdsShowClick(String p) { }
+                            @Override public void onUnityAdsShowComplete(String p, UnityAds.UnityAdsShowCompletionState s) { finish(call, done, true, false); }
                         });
                     }
 
                     @Override
-                    public void onFailedToReceiveAd(Ad a) {
+                    public void onUnityAdsFailedToLoad(String placementId, UnityAds.UnityAdsLoadError error, String message) {
                         finish(call, done, false, false);
                     }
                 });
@@ -151,28 +156,24 @@ public class StartioPlugin extends Plugin {
         getActivity().runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                final StartAppAd ad = new StartAppAd(getActivity());
                 final AtomicBoolean done = new AtomicBoolean(false);
-                final AtomicBoolean earned = new AtomicBoolean(false);
-                ad.setVideoListener(new VideoListener() {
+                UnityAds.load(REWARDED_ID, new IUnityAdsLoadListener() {
                     @Override
-                    public void onVideoCompleted() {
-                        earned.set(true);
-                    }
-                });
-                ad.loadAd(StartAppAd.AdMode.REWARDED_VIDEO, new AdEventListener() {
-                    @Override
-                    public void onReceiveAd(Ad a) {
-                        ad.showAd(new AdDisplayListener() {
-                            @Override public void adHidden(Ad x) { finish(call, done, true, earned.get()); }
-                            @Override public void adDisplayed(Ad x) { }
-                            @Override public void adClicked(Ad x) { }
-                            @Override public void adNotDisplayed(Ad x) { finish(call, done, false, false); }
+                    public void onUnityAdsAdLoaded(String placementId) {
+                        UnityAds.show(getActivity(), placementId, new UnityAdsShowOptions(), new IUnityAdsShowListener() {
+                            @Override public void onUnityAdsShowFailure(String p, UnityAds.UnityAdsShowError e, String m) { finish(call, done, false, false); }
+                            @Override public void onUnityAdsShowStart(String p) { }
+                            @Override public void onUnityAdsShowClick(String p) { }
+                            @Override
+                            public void onUnityAdsShowComplete(String p, UnityAds.UnityAdsShowCompletionState state) {
+                                boolean earned = state == UnityAds.UnityAdsShowCompletionState.COMPLETED;
+                                finish(call, done, true, earned);
+                            }
                         });
                     }
 
                     @Override
-                    public void onFailedToReceiveAd(Ad a) {
+                    public void onUnityAdsFailedToLoad(String placementId, UnityAds.UnityAdsLoadError error, String message) {
                         JSObject o = new JSObject();
                         o.put("rewarded", false);
                         o.put("error", "load");
