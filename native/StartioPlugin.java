@@ -23,7 +23,7 @@ import com.unity3d.services.banners.UnityBannerSize;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /** Unity Ads for the Brain Zap game: init, banner, interstitial, rewarded. */
-@CapacitorPlugin(name = "Startio")
+@CapacitorPlugin(name = "UnityAds")
 public class StartioPlugin extends Plugin {
 
     private static final String BANNER_ID = "BP_Banner_Android";
