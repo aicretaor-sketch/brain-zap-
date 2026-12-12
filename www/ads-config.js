@@ -3,5 +3,5 @@ window.ADS_CONFIG = {
   "bannerId": "BP_Banner_Android",
   "interstitialId": "BP_Interstitial_Android",
   "rewardedId": "BP_Rewarded_Android",
-  "testing": false
+  "testing": true
 };
