@@ -37,9 +37,7 @@ main{flex:1;min-height:0;overflow:hidden;padding:4px 16px 10px}body[data-screen=
 .go0{transform:translateY(-140%);opacity:0}.go1{transform:translateX(140%);opacity:0}.go2{transform:translateY(140%);opacity:0}.go3{transform:translateX(-140%);opacity:0}
 .no{animation:sh .3s;background:var(--bad);color:#fff}
 @keyframes sh{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
-#banner{background:var(--card);color:var(--mute);text-align:center;padding:8px;font-size:14px;border-top:2px dashed var(--edge)}
-#ad,#modal{position:fixed;inset:0;background:rgba(10,6,30,.82);display:flex;align-items:center;justify-content:center;z-index:5}
-#ad{z-index:9}
+#modal{position:fixed;inset:0;background:rgba(10,6,30,.82);display:flex;align-items:center;justify-content:center;z-index:5}
 .box{background:var(--card);border-radius:24px;padding:22px;width:min(320px,86vw);text-align:center}
 .box h1,.box h2{margin:0 0 6px}.box p{margin:4px 0}
 .wheel{font-size:80px;transition:transform 1.3s cubic-bezier(.2,.8,.2,1);display:inline-block}
@@ -61,8 +59,6 @@ body[data-screen="cs"]::after{content:"";position:fixed;left:0;right:0;bottom:0;
 .icos{display:flex;gap:22px;justify-content:center;margin-top:16px}
 .ic{display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--mute);font-size:12px}
 .ico{width:58px;height:58px;border-radius:50%;background:var(--card);border:1.5px solid var(--edge);border-bottom-width:4px;font-size:26px;font-weight:800;position:relative;padding:0}
-.ico i{position:absolute;top:-6px;right:-8px;font-style:normal;font-size:10px;font-weight:800;background:var(--sun);color:#3b2a00;border-radius:9px;padding:1px 6px}
-body[data-screen="ta"] .ico i{background:#000;color:#fff}
 @keyframes pl{to{box-shadow:0 0 0 5px rgba(0,0,0,.35);transform:scale(1.07)}}.cell.hint{animation:pl .6s infinite alternate;border-color:#000}
 .tg{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
 .tile{aspect-ratio:1;border-radius:12px;background:var(--card);border:1.5px solid var(--edge);border-bottom-width:4px;font-size:26px;padding:0}
@@ -121,20 +117,15 @@ body[data-screen="cs"][data-bg="4"]::after{height:30%;background:linear-gradient
 .legal{text-align:center;font-size:12px;color:var(--mute);margin:14px 0 4px}.legal a{color:var(--acc);text-decoration:underline;cursor:pointer}
 a.wide{text-decoration:none;text-align:center}
 .policy{max-height:62vh;overflow-y:auto;font-size:13px;line-height:1.55;text-align:left}.policy h2{font-size:15px;margin:14px 0 4px}.policy a{color:var(--acc)}.policy ul{padding-left:18px;margin:4px 0}
-body.native #banner{display:none}
-#app{box-sizing:border-box;padding-bottom:var(--adh,0px)}
 </style>
 </head>
 <body>
 <div id="app">
 <header><span>🧠 Brain Zap</span><span><button class="pill" onclick="settings()">⚙️</button> <button id="snd" class="pill" onclick="toggleSnd()">🔊</button> <span id="coins" class="pill"></span></span></header>
 <main id="main"></main>
-<div id="banner">Banner ad (demo)</div>
 </div>
-<div id="ad" hidden><div class="box"><p>Demo video ad</p><h1 id="adt">3</h1><small>Real app mein yahan Unity Ads ka ad aayega</small></div></div>
 <div id="modal" hidden><div class="box" id="mbody"></div></div>
 <div id="toast"></div>
-<script src="ads-config.js"></script>
 <script>
 const $=s=>document.querySelector(s);
 const main=$('#main');
@@ -142,93 +133,22 @@ let S={coins:0,noAds:false,cl:1,tl:1,spin:'',snd:true,bg:0};
 try{Object.assign(S,JSON.parse(localStorage.getItem('bz')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('bz',JSON.stringify(S))}catch(e){}};
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
-function coins(){$('#snd').textContent=S.snd?'🔊':'🔇';$('#coins').textContent='🪙 '+S.coins;$('#banner').hidden=S.noAds;if(NATIVE)bannerSync()}
+function coins(){$('#snd').textContent=S.snd?'🔊':'🔇';$('#coins').textContent='🪙 '+S.coins}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),1800)}
 function modal(h){$('#mbody').style.width='';$('#mbody').innerHTML=h;$('#modal').hidden=false}
 function closeModal(){$('#modal').hidden=true}
-/* ---------- Ads: Unity Ads (APK) ya demo (browser) ---------- */
-const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
-const ADS=window.ADS_CONFIG||{testing:false};
-const GAME_ID=String(ADS.appId||ADS.gameId||'');
-const PL={banner:ADS.bannerId||'BP_Banner_Android',interstitial:ADS.interstitialId||'BP_Interstitial_Android',rewarded:ADS.rewardedId||'BP_Rewarded_Android'};
-let _ua=null;
-const UA=()=>{
-  if(_ua||!window.Capacitor)return _ua;
-  const P=Capacitor.Plugins||{};
-  _ua=P.UnityAds||P.UnityAdsPlugin||P.Unityads||Capacitor.registerPlugin('UnityAds');
-  return _ua;
-};
-let adsReady=false,adsStarted=false,bannerOn=false,bannerDead=false,gotBannerSize=false,lastInt=0;
-const NOIMPL=/not implemented|unimplemented|not available|no implementation|not a function|does not have an implementation/i;
-/* plugin ke alag-alag naam wale methods me se jo chale wahi call hota hai */
-async function callAny(names,opts){
-  const U=UA();if(!U)throw new Error('UnityAds plugin nahi mila');
-  let last;
-  for(const n of names){
-    try{if(typeof U[n]!=='function')continue;return await U[n](opts||{})}
-    catch(e){last=e;if(!NOIMPL.test(String((e&&(e.message||e.code))||e)))throw e}
-  }
-  throw last||new Error('method nahi mila');
-}
-const optsFor=k=>{const id=PL[k];return{placementId:id,id:id,adId:id,placement:id,gameId:GAME_ID,testMode:!!ADS.testing}};
-const isReward=r=>!!r&&(r.rewarded===true||r.completed===true||r.success===true||r.reward!=null||/complet/i.test(String(r.state||r.result||'')));
-async function setAdConsent(p){
-  try{await callAny(['setConsent','setPrivacyConsent','setUserConsent'],{personalized:p,consent:p,gdprConsent:p,privacyConsent:p})}catch(e){}
-}
-async function adsInit(){
-  if(adsStarted||!UA())return;adsStarted=true;
-  try{
-    const U=UA();
-    try{await U.addListener('bannerSize',z=>{gotBannerSize=true;document.documentElement.style.setProperty('--adh',((z&&z.height)||0)+'px')})}catch(e){}
-    await setAdConsent(S.consent==='p');
-    await callAny(['initialize','init','initAds'],{gameId:GAME_ID,unityGameId:GAME_ID,appId:GAME_ID,testMode:!!ADS.testing,testing:!!ADS.testing,
-      bannerId:PL.banner,interstitialId:PL.interstitial,rewardedId:PL.rewarded});
-    adsReady=true;bannerSync();loadAd('interstitial');loadAd('rewarded');
-  }catch(e){adsStarted=false;console.log('adsInit',e)}
-}
-async function loadAd(kind){
-  try{await callAny(kind==='rewarded'?['loadRewardedVideo','loadRewarded','loadRewardedAd']:['loadInterstitial','loadInterstitialAd','loadAds'],optsFor(kind))}catch(e){}
-}
-function bannerSync(){
-  if(!adsReady||bannerDead)return;const want=!S.noAds;if(want===bannerOn)return;bannerOn=want;
-  if(want)callAny(['showBanner','loadBanner'],Object.assign(optsFor('banner'),{position:'bottom'}))
-    .then(()=>{if(!gotBannerSize)document.documentElement.style.setProperty('--adh','50px')})
-    .catch(e=>{bannerOn=false;if(NOIMPL.test(String((e&&(e.message||e.code))||e)))bannerDead=true});
-  else{callAny(['hideBanner','removeBanner'],{}).catch(()=>{});document.documentElement.style.setProperty('--adh','0px')}
-}
-async function nativeRew(cb){
-  if(!adsReady){toast('Ad abhi ready nahi, thodi der baad try karo');return}
-  try{
-    await loadAd('rewarded');
-    const r=await callAny(['showRewardedVideo','showRewarded','showRewardedAd','showRewardVideoAd'],optsFor('rewarded'));
-    if(isReward(r))cb();else toast('Ad poora dekhne par hi reward milega');
-  }catch(e){toast('Ad load nahi hua, dobara try karo')}
-}
-async function nativeInt(cb){
-  if(!adsReady||Date.now()-lastInt<45000){cb();return}
-  lastInt=Date.now();
-  try{await loadAd('interstitial');await callAny(['showInterstitial','showInterstitialAd','displayAd'],optsFor('interstitial'))}catch(e){}
-  cb();
-}
-function ad(kind,cb){
-  if(S.noAds&&kind==='int'){cb();return}
-  if(NATIVE){kind==='int'?nativeInt(cb):nativeRew(cb);return}
-  let n=3;$('#adt').textContent=n;$('#ad').hidden=false;
-  const t=setInterval(()=>{n--;$('#adt').textContent=n;if(n<=0){clearInterval(t);$('#ad').hidden=true;cb()}},1000);
-}
 function hub(){document.body.dataset.screen='home';
-  main.innerHTML=`<p class="sub">6 puzzle games, ek hi app mein</p>
+  main.innerHTML=`<p class="sub">6 puzzle games in one app</p>
   <div class="grid">${GAMES.map(g=>`<button class="game" onclick="${g[0]}()"><span>${g[1]}</span><b>${g[2]}</b><small>${lab(g[3])}</small></button>`).join('')}</div>
   <button class="wide alt" onclick="spin()">🎡 Daily Spin</button>
   <button class="wide alt" onclick="buyNoAds()">${S.noAds?'✅ No Ads Pass active':'🚫 No Ads Pass: 300 🪙'}</button>
   <p class="legal"><a onclick="privacyUI()">Privacy Policy</a> · <a onclick="consentUI()">Ads &amp; Privacy</a></p>`;
   coins();
 }
-let wins=0;
 function win(g){
-  S.coins+=20;S[g]++;save();coins();wins++;sfx('win');
+  S.coins+=20;S[g]++;save();coins();sfx('win');
   modal(`<h2>Level clear! 🎉</h2><p>+20 🪙</p><button class="wide" id="nx">Next level</button>`);
-  $('#nx').onclick=()=>{closeModal();const go=()=>GO[g]();wins%2===0?ad('int',go):go()};
+  $('#nx').onclick=()=>{closeModal();const go=()=>GO[g]();go()};
 }
 /* ---------- Sound (Web Audio, koi file nahi) ---------- */
 let AC=null,mus,sfxG,mtimer=null,mi=0,mnext=0,pour=null,nbuf=null;
@@ -505,12 +425,12 @@ function taTap(x,y){
   }
 }
 function dead(){sfx('sad');
-  modal(`<h2>Lives khatam 💔</h2><button class="wide" id="a1">▶ Watch video: +1 life</button><button class="wide alt" id="a2">Restart level</button>`);
-  $('#a1').onclick=()=>{closeModal();ad('rew',()=>{hp=1;drawTA()})};
-  $('#a2').onclick=()=>{closeModal();ad('int',ta)};
+  modal(`<h2>Out of lives 💔</h2><button class="wide" id="a1">♥ +1 life</button><button class="wide alt" id="a2">Restart level</button>`);
+  $('#a1').onclick=()=>{closeModal();hp=1;drawTA()};
+  $('#a2').onclick=()=>{closeModal();ta()};
 }
-function taHint(){if(busy)return;let f=null;for(let y=0;y<N&&!f;y++)for(let x=0;x<N;x++)if(G[y][x]>=0&&clear(x,y,G[y][x])){f=[x,y];break}if(!f)return;gate('ta',3,()=>{const el=$('#c'+f[0]+'_'+f[1]);if(el){el.classList.add('hint');setTimeout(()=>el.classList.remove('hint'),2600)}})}
-function taHeal(){if(hp<3)ad('rew',()=>{hp=Math.min(3,hp+2);drawTA()});else toast('Lives full hain')}
+function taHint(){if(busy)return;let f=null;for(let y=0;y<N&&!f;y++)for(let x=0;x<N;x++)if(G[y][x]>=0&&clear(x,y,G[y][x])){f=[x,y];break}if(!f)return;perk(()=>{const el=$('#c'+f[0]+'_'+f[1]);if(el){el.classList.add('hint');setTimeout(()=>el.classList.remove('hint'),2600)}})}
+function taHeal(){if(busy)return;if(hp<3){hp=Math.min(3,hp+2);drawTA()}else toast('Lives are already full')}
 /* ---------- fit game inside screen (no scroll, back button always visible) ---------- */
 function fit(){
   if(document.body.dataset.screen==='home')return;
@@ -532,26 +452,24 @@ function fit(){
 new MutationObserver(()=>requestAnimationFrame(fit)).observe(main,{childList:true});
 window.addEventListener('resize',()=>requestAnimationFrame(fit));
 /* ---------- AD icons + new games ---------- */
-const HC={};
-function gate(key,grant,cb){if(HC[key]>0){HC[key]--;updBadge(key);cb()}else ad('rew',()=>{HC[key]=grant-1;updBadge(key);cb()})}
-function updBadge(k){document.querySelectorAll('.ico[data-k="'+k+'"] i').forEach(i=>i.textContent=HC[k]>0?'\u00d7'+HC[k]:'AD')}
-function icos(a){return '<div class="icos">'+a.map(x=>`<div class="ic"><button class="ico" data-k="${x[3]||''}" onclick="${x[2]}">${x[0]}<i>${x[3]&&HC[x[3]]>0?'\u00d7'+HC[x[3]]:'AD'}</i></button><small>${x[1]}</small></div>`).join('')+'</div>'}
+const perk=cb=>cb();
+function icos(a){return '<div class="icos">'+a.map(x=>`<div class="ic"><button class="ico" onclick="${x[2]}">${x[0]}</button><small>${x[1]}</small></div>`).join('')+'</div>'}
 const GO={cl:()=>cs(),tl:()=>ta(),tm:()=>tm(),mm:()=>mm(),bb:()=>bb(),g2:()=>g2()};
 const GAMES=[['cs','🧪','Color Sort','cl'],['ta','👆','Tap Away','tl'],['tm','🧩','Tile Match','tm'],['mm','🃏','Memory Match','mm'],['bb','🟦','Block Blast','bb'],['g2','🔢','2048 Merge','g2']];
 const lab=k=>(k==='bb'||k==='g2')?'Best '+(S[k]||0):'Level '+(S[k]||1);
 function bar(t,f){return `<div class="bar"><button class="ghost" onclick="hub()">←</button><span>${t}</span><button class="ghost" onclick="${f}()">↻</button></div>`}
-function over(name,score,key){S[key]=Math.max(S[key]||0,score);save();modal(`<h2>${name}</h2><p>Score: ${score}</p><p>Best: ${S[key]}</p><button class="wide" id="ag">Play again</button>`);$('#ag').onclick=()=>{closeModal();ad('int',()=>GO[key]())}}
+function over(name,score,key){S[key]=Math.max(S[key]||0,score);save();modal(`<h2>${name}</h2><p>Score: ${score}</p><p>Best: ${S[key]}</p><button class="wide" id="ag">Play again</button>`);$('#ag').onclick=()=>{closeModal();GO[key]()}}
 /* Color Sort hint / extra tube / undo */
 function csHint(){
   if(A)return;let m=null;
   for(let i=0;i<T.length&&!m;i++){const f=T[i];if(!f.length)continue;const c=f[f.length-1];
     for(let j=0;j<T.length;j++){const t=T[j];if(i===j||t.length>=4)continue;
       if((!t.length&&!f.every(x=>x===c))||(t.length&&t[t.length-1]===c)){m=[i,j];break}}}
-  if(!m){toast('Koi move nahi, extra tube lo');return}
-  gate('cs',3,()=>{HINT={a:m[0],b:m[1],t0:performance.now()};sel=-1;(function f(){draw();if(HINT&&performance.now()-HINT.t0<2400)requestAnimationFrame(f);else{HINT=null;draw()}})()});
+  if(!m){toast('No moves, try an extra tube');return}
+  perk(()=>{HINT={a:m[0],b:m[1],t0:performance.now()};sel=-1;(function f(){draw();if(HINT&&performance.now()-HINT.t0<2400)requestAnimationFrame(f);else{HINT=null;draw()}})()});
 }
-function csExtra(){if(!A)gate('cst',2,()=>{T.push([]);size();draw()})}
-function csUndo(){if(A)return;if(!H.length){toast('Undo ke liye koi move nahi');return}gate('csu',3,()=>{T=JSON.parse(H.pop());sel=-1;size();draw()})}
+function csExtra(){if(A)return;if(T.length>=Math.min(3+Math.floor((csLv-1)/2),8)+4){toast('No more extra tubes');return}T.push([]);size();draw()}
+function csUndo(){if(A)return;if(!H.length){toast('No move to undo');return}perk(()=>{T=JSON.parse(H.pop());sel=-1;size();draw()})}
 /* Tile Match */
 const EMO=['🍎','🍋','🍇','🍓','🥕','🍄','⭐','🍒'];
 let TM,TR;
@@ -560,12 +478,12 @@ function drawTM(){main.innerHTML=bar('Tile Match, level '+S.tm,'tm')+`<div class
 function tmHint(){
   let k=-1,bc=-1;TR.forEach(x=>{const c=TR.filter(y=>y===x).length;if(c>bc&&TM.includes(x)){bc=c;k=x}});
   if(k<0)k=TM[0];if(k===undefined)return;const need=Math.max(1,3-TR.filter(y=>y===k).length);
-  gate('tm',3,()=>{const els=[];document.querySelectorAll('.tile').forEach((el,i)=>{if(TM[i]===k&&els.length<need){el.classList.add('hint');els.push(el)}});setTimeout(()=>els.forEach(e=>e.classList.remove('hint')),2600)})
+  perk(()=>{const els=[];document.querySelectorAll('.tile').forEach((el,i)=>{if(TM[i]===k&&els.length<need){el.classList.add('hint');els.push(el)}});setTimeout(()=>els.forEach(e=>e.classList.remove('hint')),2600)})
 }
 function tmTap(i){
   if(TR.length>=7)return;const k=TM.splice(i,1)[0],p=TR.lastIndexOf(k);TR.splice(p<0?TR.length:p+1,0,k);sfx('pop');drawTM();
   if(TR.filter(x=>x===k).length>=3)setTimeout(()=>{TR=TR.filter(x=>x!==k);sfx('coin');drawTM();if(!TM.length&&!TR.length)win('tm')},260);
-  else if(TR.length>=7)setTimeout(()=>{sfx('sad');modal('<h2>Tray full</h2><button class="wide" id="rt">Try again</button>');$('#rt').onclick=()=>{closeModal();ad('int',tm)}},300);
+  else if(TR.length>=7)setTimeout(()=>{sfx('sad');modal('<h2>Tray full</h2><button class="wide" id="rt">Try again</button>');$('#rt').onclick=()=>{closeModal();tm()}},300);
 }
 /* Memory Match */
 const AN=['🐶','🐱','🦊','🐼','🐸','🦁','🐙','🦄','🐵','🐯'];
@@ -583,16 +501,16 @@ function mmTap(i){
     if(MM.every(c=>c.s===2))win('mm');else if(mh<1)mmDead()},600)}
 }
 function mmDead(){sfx('sad');
-  modal(`<h2>Lives khatam 💔</h2><button class="wide" id="a1">▶ Watch video: +1 life</button><button class="wide alt" id="a2">Restart level</button>`);
-  $('#a1').onclick=()=>{closeModal();ad('rew',()=>{mh=1;drawMM()})};
-  $('#a2').onclick=()=>{closeModal();ad('int',mm)};
+  modal(`<h2>Out of lives 💔</h2><button class="wide" id="a1">♥ +1 life</button><button class="wide alt" id="a2">Restart level</button>`);
+  $('#a1').onclick=()=>{closeModal();mh=1;drawMM()};
+  $('#a2').onclick=()=>{closeModal();mm()};
 }
-function mmHeal(){if(mk)return;if(mh<3)ad('rew',()=>{mh=Math.min(3,mh+2);drawMM()});else toast('Lives full hain')}
+function mmHeal(){if(mk)return;if(mh<3){mh=Math.min(3,mh+2);drawMM()}else toast('Lives are already full')}
 function mmHint(){
   if(mk)return;const seen={};let pr=null;
   MM.forEach((c,i)=>{if(c.s===0){if(seen[c.e]!==undefined&&!pr)pr=[seen[c.e],i];seen[c.e]=i}});
   if(!pr)return;
-  gate('mm',3,()=>{pr.forEach(i=>{const el=$('#m'+i);if(el)el.classList.add('hint')});setTimeout(()=>pr.forEach(i=>{const el=$('#m'+i);if(el)el.classList.remove('hint')}),2600)})
+  perk(()=>{pr.forEach(i=>{const el=$('#m'+i);if(el)el.classList.add('hint')});setTimeout(()=>pr.forEach(i=>{const el=$('#m'+i);if(el)el.classList.remove('hint')}),2600)})
 }
 /* Block Blast (drag pieces onto the grid) */
 const SH=[[[1]],[[1,1]],[[1],[1]],[[1,1,1]],[[1],[1],[1]],[[1,1],[1,1]],[[1,1,1],[1,0,0]],[[1,1],[0,1]],[[1,1,1],[0,1,0]],[[1,1,1,1]]];
@@ -627,8 +545,8 @@ function bbHint(){
     const t=BG.map(x=>[...x]);p.s.forEach((row,a)=>row.forEach((v,b)=>{if(v)t[r+a][c+b]='x'}));
     let sc=0;for(let k=0;k<8;k++){if(t[k].every(x=>x))sc++;if(t.every(q=>q[k]))sc++}
     if(!best||sc>best.sc)best={i,r,c,sc,p}}});
-  if(!best){toast('Koi jagah nahi bachi');return}
-  gate('bb',3,()=>{const pe=document.querySelector('.pc[data-i="'+best.i+'"]');if(pe)pe.classList.add('hint');
+  if(!best){toast('No space left');return}
+  perk(()=>{const pe=document.querySelector('.pc[data-i="'+best.i+'"]');if(pe)pe.classList.add('hint');
     const els=[];best.p.s.forEach((row,a)=>row.forEach((v,b)=>{if(v){const el=document.querySelector(`.bc[data-r="${best.r+a}"][data-c="${best.c+b}"]`);if(el){el.classList.add('hint');els.push(el)}}}));
     setTimeout(()=>{if(pe)pe.classList.remove('hint');els.forEach(e=>e.classList.remove('hint'))},3000)})
 }
@@ -661,15 +579,15 @@ function move2(d){
   const full=B2.every(r=>r.every(v=>v)),can=B2.some((r,y)=>r.some((v,x)=>v===r[x+1]||(B2[y+1]&&v===B2[y+1][x])));
   if(full&&!can)setTimeout(()=>{sfx('sad');over('2048 Merge',sc,'g2')},350);
 }
-function draw2(){main.innerHTML=bar('2048 Merge, '+sc,'g2')+`<div class="b2" onpointerdown="sx=event.clientX;sy=event.clientY" onpointerup="sw2(event)">${B2.map(r=>r.map(v=>`<div class="t2" style="background:${v?`hsl(${(Math.log2(v)*38+210)%360} 72% 52%)`:'rgba(120,110,200,.14)'}">${v||''}</div>`).join('')).join('')}</div><p class="sub" style="text-align:center;margin-top:14px">Swipe karo</p>${icos([['💡','Hint','hint2()','g2']])}`}
+function draw2(){main.innerHTML=bar('2048 Merge, '+sc,'g2')+`<div class="b2" onpointerdown="sx=event.clientX;sy=event.clientY" onpointerup="sw2(event)">${B2.map(r=>r.map(v=>`<div class="t2" style="background:${v?`hsl(${(Math.log2(v)*38+210)%360} 72% 52%)`:'rgba(120,110,200,.14)'}">${v||''}</div>`).join('')).join('')}</div><p class="sub" style="text-align:center;margin-top:14px">Swipe to play</p>${icos([['💡','Hint','hint2()','g2']])}`}
 function hint2(){
   const sim=d=>{const keep=sc;let b=B2.map(r=>[...r]);
     if(d<2)b=b.map(r=>d?slide([...r].reverse()).reverse():slide(r));
     else for(let x=0;x<4;x++){let c=b.map(r=>r[x]);c=d===3?slide(c.reverse()).reverse():slide(c);c.forEach((v,y)=>b[y][x]=v)}
     const gain=sc-keep;sc=keep;return JSON.stringify(b)===JSON.stringify(B2)?-1:gain*10+b.flat().filter(v=>!v).length};
   let bd=-1,bs=-1;[0,1,2,3].forEach(d=>{const v=sim(d);if(v>bs){bs=v;bd=d}});
-  if(bd<0){toast('Koi move nahi');return}
-  gate('g2',3,()=>toast('Hint: '+['⬅️ Left','➡️ Right','⬆️ Up','⬇️ Down'][bd]+' swipe karo'))
+  if(bd<0){toast('No moves left');return}
+  perk(()=>toast('Hint: swipe '+['⬅️ Left','➡️ Right','⬆️ Up','⬇️ Down'][bd]))
 }
 function sw2(e){const dx=e.clientX-sx,dy=e.clientY-sy;if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;move2(Math.abs(dx)>Math.abs(dy)?(dx>0?1:0):(dy>0?3:2))}
 /* ---------- Spin & shop ---------- */
@@ -704,7 +622,7 @@ function wheelParts(W,dp){
 let spinning=false;
 function spin(){
   const d=new Date().toDateString(),done=S.spin===d;
-  modal(`<h2>\u{1F3A1} Daily Spin</h2><canvas id="wc" style="display:block;margin:4px auto"></canvas><p id="wr" style="margin:6px 0 2px;min-height:26px;font-size:20px;font-weight:800">${done?'Aaj ka spin ho gaya':'Sab inaam wheel par likhe hain'}</p><button class="wide" id="sp"${done?' disabled':''}>${done?'Kal phir aana':'SPIN!'}</button><button class="wide alt" id="wx">Close</button>`);
+  modal(`<h2>\u{1F3A1} Daily Spin</h2><canvas id="wc" style="display:block;margin:4px auto"></canvas><p id="wr" style="margin:6px 0 2px;min-height:26px;font-size:20px;font-weight:800">${done?'Today’s spin is done':'All prizes are on the wheel'}</p><button class="wide" id="sp"${done?' disabled':''}>${done?'Come back tomorrow':'SPIN!'}</button><button class="wide alt" id="wx">Close</button>`);
   $('#mbody').style.width='min(400px,95vw)';
   const cvs=$('#wc'),dp=window.devicePixelRatio||1,W=Math.round(Math.min(340,Math.min(innerWidth*.95,400)-44,(innerHeight-250)*.93)),H=W+36,cx=W/2,cy=W/2+16;
   cvs.width=W*dp;cvs.height=H*dp;cvs.style.width=W+'px';cvs.style.height=H+'px';
@@ -730,7 +648,7 @@ function spin(){
     if(spinning||S.spin===d)return;spinning=true;
     const idx=Math.floor(Math.random()*WP.length),prize=WP[idx],off=(Math.random()-.5)*P.seg*.6,two=Math.PI*2;
     const want=-(idx*P.seg)+off,r0=rot,extra=two*(5+Math.floor(Math.random()*3))+(((want-r0)%two)+two)%two;
-    S.spin=d;S.coins+=prize;save();$('#sp').disabled=true;$('#wx').disabled=true;$('#wr').textContent='Ghoom raha hai...';
+    S.spin=d;S.coins+=prize;save();$('#sp').disabled=true;$('#wx').disabled=true;$('#wr').textContent='Spinning...';
     const T0=performance.now(),DUR=5600;let lastK=Math.floor((rot+P.seg/2)/P.seg),prev=rot;
     (function f(now){
       if(!$('#wc')){spinning=false;coins();return}
@@ -740,24 +658,24 @@ function spin(){
       if(t<1){requestAnimationFrame(f);return}
       spinning=false;win=idx;sfx('win');coins();
       $('#wr').textContent='\u{1F389} +'+prize+' \u{1FA99}';
-      $('#wx').disabled=false;$('#sp').textContent='Kal phir aana';
+      $('#wx').disabled=false;$('#sp').textContent='Come back tomorrow';
       (function g(n){if(!$('#wc'))return;wt=n;flick*=.86;draw(false);if(n-now<1800)requestAnimationFrame(g)})(performance.now());
     })(T0);
   };
 }
 
-const BGN=['Sunset', 'Shamshaan', 'Ocean', 'Aurora', 'Neon City'],BGP=['linear-gradient(180deg,#1b1250,#b83a6a 60%,#ffd98a)', 'linear-gradient(180deg,#05030d,#2e2745 80%,#fffbe0 100%)', 'linear-gradient(180deg,#8fe3ff,#0b5fb5 55%,#021a3d)', 'linear-gradient(180deg,#1fe0a0,#06223f 50%,#9a6bff)', 'linear-gradient(180deg,#09001f,#6a1a8f 70%,#ff4fb8)'];
+const BGN=['Sunset', 'Graveyard', 'Ocean', 'Aurora', 'Neon City'],BGP=['linear-gradient(180deg,#1b1250,#b83a6a 60%,#ffd98a)', 'linear-gradient(180deg,#05030d,#2e2745 80%,#fffbe0 100%)', 'linear-gradient(180deg,#8fe3ff,#0b5fb5 55%,#021a3d)', 'linear-gradient(180deg,#1fe0a0,#06223f 50%,#9a6bff)', 'linear-gradient(180deg,#09001f,#6a1a8f 70%,#ff4fb8)'];
 function applyBg(){document.body.dataset.bg=S.bg||0}
 function setBg(i){S.bg=i;save();applyBg();document.querySelectorAll('.bgopt').forEach((b,k)=>b.classList.toggle('on',k===i))}
 function settings(){
-  modal(`<h2>\u2699\ufe0f Settings</h2><p style="margin:2px 0">Color Sort background</p><div class="bgs">${BGN.map((n,i)=>`<button class="bgopt${(S.bg||0)===i?' on':''}" onclick="setBg(${i})"><span style="background:${BGP[i]}"></span>${n}</button>`).join('')}</div><button class="wide alt" onclick="toggleSnd();settings()">Sound: ${S.snd?'ON \ud83d\udd0a':'OFF \ud83d\udd07'}</button><button class="wide alt" onclick="privacyUI()">Privacy Policy</button><button class="wide alt" onclick="consentUI()">Ad choices: ${S.consent==='n'?'Non-personalised':'Personalised'}</button><button class="wide" onclick="closeModal()">Done</button>`);
+  modal(`<h2>\u2699\ufe0f Settings</h2><p style="margin:2px 0">Color Sort background</p><div class="bgs">${BGN.map((n,i)=>`<button class="bgopt${(S.bg||0)===i?' on':''}" onclick="setBg(${i})"><span style="background:${BGP[i]}"></span>${n}</button>`).join('')}</div><button class="wide alt" onclick="toggleSnd();settings()">Sound: ${S.snd?'ON \ud83d\udd0a':'OFF \ud83d\udd07'}</button><button class="wide alt" onclick="privacyUI()">Privacy Policy</button><button class="wide alt" onclick="consentUI()">Ads info</button><button class="wide" onclick="closeModal()">Done</button>`);
   $('#mbody').style.width='min(400px,95vw)';
 }
 applyBg();
 function buyNoAds(){
-  if(S.noAds){toast('No Ads Pass pehle se active hai');return}
-  if(S.coins<300){toast('300 coins chahiye');return}
-  S.coins-=300;S.noAds=true;sfx('coin');save();hub();toast('Interstitial aur banner ads band');
+  if(S.noAds){toast('No Ads Pass is already active');return}
+  if(S.coins<300){toast('You need 300 coins');return}
+  S.coins-=300;S.noAds=true;sfx('coin');save();hub();toast('Turning ads off');setTimeout(()=>location.reload(),1200);
 }
 function wake(){if(!S.snd)return;if(!audio())return;musicStart();if(AC.state==='running'){['pointerdown','pointerup','touchstart','touchend','click','keydown'].forEach(ev=>document.removeEventListener(ev,wake,true))}}
 ['pointerdown','pointerup','touchstart','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,wake,true));
@@ -769,23 +687,18 @@ const POLICY_HTML=`<p>Brain Zap ("the app") is a free puzzle game published by Y
 <h2>1. Information we collect</h2>
 <p>The app has no sign-up. We do not ask for your name, email address, phone number or location. Your game progress, coins and settings are stored only on your device and are not sent to us. They are removed when you clear the app's data or uninstall it.</p>
 
-<h2>2. Advertising (Unity Ads)</h2>
-<p>The app shows ads served by Unity Ads, a service of Unity Technologies. To serve and measure ads, prevent fraud and, if you allow it, personalise ads, Unity and its partners may collect and use data such as your device's advertising ID, IP address, device and app information, and how you interact with ads. We do not receive your personal information from this process.</p>
-<p>Learn how Unity uses this data in the <a href="https://unity.com/legal/game-player-and-app-user-privacy-policy">Unity Game Player and App User Privacy Policy</a>.</p>
-<p>The app has three kinds of ads: banner ads, interstitial ads shown between levels, and optional rewarded ads. Rewarded ads are shown only when you choose to watch one, for example to get a hint or an extra life.</p>
+<h2>2. Advertising (Adsterra)</h2>
+<p>The app shows ads served by Adsterra, a third-party advertising network. To serve and measure ads and prevent fraud, Adsterra and its partners may collect data such as your IP address, device and browser information and ad interactions, and may use cookies or similar technologies.</p>
+<p>See the <a href="https://adsterra.com/privacy">Adsterra Privacy Policy</a>.</p>
 
 <h2>3. Your choices</h2>
-<ul>
-<li>In the app, open Settings and use "Ad choices" to switch between personalised and non-personalised ads. The app also asks for your choice when you first open it.</li>
-<li>While a Unity ad is showing you can tap the Data Privacy icon on the ad to manage your choices and see the data collected in this app.</li>
-<li>On your phone you can reset your advertising ID or turn on "Opt out of Ads Personalization" in your device settings.</li>
-</ul>
+<p>You can stop loading ads with the in-app No Ads Pass. You can also reset or limit your advertising ID in your device settings.</p>
 
 <h2>4. Children</h2>
 <p>The app is not directed to children under 13 (or the minimum age in your country). We do not knowingly collect personal information from children. If you believe a child has provided personal information, contact us and we will help.</p>
 
 <h2>5. Your rights</h2>
-<p>Because we do not hold personal data about you, there is usually nothing for us to access or delete. For data held by Unity, use the privacy request options described in the Unity privacy policy. You can still contact us with any privacy request.</p>
+<p>Because we do not hold personal data about you, there is usually nothing for us to access or delete. For data held by Adsterra, use the options described in the Adsterra privacy policy. You can still contact us with any privacy request.</p>
 
 <h2>6. Changes to this policy</h2>
 <p>We may update this policy from time to time. The date at the top shows when it was last changed.</p>
@@ -793,21 +706,26 @@ const POLICY_HTML=`<p>Brain Zap ("the app") is a free puzzle game published by Y
 <h2>7. Contact</h2>
 <p>Yash Sharma - <a href="mailto:Devkeshav275@gmail.com">Devkeshav275@gmail.com</a></p>`;
 function privacyUI(){
-  modal(`<h2>Privacy Policy</h2><div class="policy">${POLICY_HTML}</div><button class="wide" onclick="${S.consent?'closeModal()':'consentUI()'}">Close</button>`);
+  modal(`<h2>Privacy Policy</h2><div class="policy">${POLICY_HTML}</div><button class="wide" onclick="${S.adsOk?'closeModal()':'consentUI()'}">Close</button>`);
   $('#mbody').style.width='min(420px,95vw)';
 }
 function consentUI(){
-  modal(`<h2>Ads &amp; Privacy</h2>
-  <p style="font-size:14px;line-height:1.5">Brain Zap free hai aur Unity Ads ke ads se chalta hai. Unity Ads aapke device ka advertising ID jaisi jankari use karke ads dikhata hai. Aap personalised ya non-personalised ads chun sakte ho, aur Settings se kabhi bhi badal sakte ho.</p>
-  <p style="font-size:12px;color:var(--mute)">Ye app 13 saal se kam umar ke bachchon ke liye nahi hai. <a onclick="privacyUI()" style="color:var(--acc);text-decoration:underline;cursor:pointer">Privacy Policy</a></p>
-  <button class="wide" id="c1">Personalised ads</button><button class="wide alt" id="c2">Non-personalised ads</button>`);
+  modal(`<h2>Ads &amp; Privacy</h2><p style="font-size:14px;line-height:1.5">Brain Zap is free and supported by ads from Adsterra. To show ads, Adsterra may use some information about your device and network, such as your IP address.</p><p style="font-size:12px;color:var(--mute)">This app is not for children under 13. <a onclick="privacyUI()" style="color:var(--acc);text-decoration:underline;cursor:pointer">Privacy Policy</a></p><button class="wide" id="c1">OK</button>`);
   $('#mbody').style.width='min(400px,95vw)';
-  const pick=v=>()=>{S.consent=v;S.consentAt=Date.now();save();closeModal();if(NATIVE){if(adsStarted)setAdConsent(v==='p');else adsInit()}};
-  $('#c1').onclick=pick('p');$('#c2').onclick=pick('n');
+  $('#c1').onclick=()=>{S.adsOk=Date.now();save();closeModal();loadAds()};
 }
-if(NATIVE)document.body.classList.add('native');
-if(!S.consent)setTimeout(consentUI,500);else if(NATIVE)adsInit();
+if(!S.adsOk)setTimeout(consentUI,500);
 hub();
+</script>
+<script>
+function loadAds(){
+  if(!S.adsOk||S.noAds||document.getElementById('adsterra'))return;
+  const s=document.createElement('script');
+  s.id='adsterra';s.setAttribute('data-cfasync','false');
+  s.src='https://bauval.org/14/2fe6530ba1c658e8944d69b6c0a866a7';
+  document.body.appendChild(s);
+}
+loadAds();
 </script>
 </body>
 </html>
