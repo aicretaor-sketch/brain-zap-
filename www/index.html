@@ -452,7 +452,35 @@ function fit(){
 new MutationObserver(()=>requestAnimationFrame(fit)).observe(main,{childList:true});
 window.addEventListener('resize',()=>requestAnimationFrame(fit));
 /* ---------- AD icons + new games ---------- */
-const perk=cb=>cb();
+/* ---------- Rewarded perks: Smartlink naye tab me + reward ---------- */
+const SMARTLINK='https://asiafilm.org/4/169b3d39572124c43459c2cdc30537a1';
+function openSmartlink(){
+  try{
+    const a=document.createElement('a');
+    a.href=SMARTLINK;a.target='_blank';a.rel='noopener noreferrer';a.style.display='none';
+    document.body.appendChild(a);a.click();document.body.removeChild(a);
+    return true;
+  }catch(e){return false}
+}
+let perkBusy=false;
+const perk=cb=>{
+  if(perkBusy)return;
+  /* No Ads Pass ya consent nahi hone par link nahi khulega, reward phir bhi milega */
+  if(!S.adsOk||S.noAds){cb();return}
+  perkBusy=true;
+  const opened=openSmartlink();
+  let done=false,tm=0;
+  const give=()=>{
+    if(done)return;done=true;perkBusy=false;
+    clearTimeout(tm);document.removeEventListener('visibilitychange',onVis);
+    cb();
+  };
+  /* Player ad-tab se wapas aaye tabhi reward dikhe (hint animation tab miss na ho) */
+  const onVis=()=>{if(!document.hidden)setTimeout(give,250)};
+  document.addEventListener('visibilitychange',onVis);
+  /* Agar tab nahi badla (WebView/background tab), to turant reward */
+  tm=setTimeout(()=>{if(!document.hidden||!opened)give()},1500);
+};
 function icos(a){return '<div class="icos">'+a.map(x=>`<div class="ic"><button class="ico" onclick="${x[2]}">${x[0]}</button><small>${x[1]}</small></div>`).join('')+'</div>'}
 const GO={cl:()=>cs(),tl:()=>ta(),tm:()=>tm(),mm:()=>mm(),bb:()=>bb(),g2:()=>g2()};
 const GAMES=[['cs','🧪','Color Sort','cl'],['ta','👆','Tap Away','tl'],['tm','🧩','Tile Match','tm'],['mm','🃏','Memory Match','mm'],['bb','🟦','Block Blast','bb'],['g2','🔢','2048 Merge','g2']];
@@ -468,8 +496,8 @@ function csHint(){
   if(!m){toast('No moves, try an extra tube');return}
   perk(()=>{HINT={a:m[0],b:m[1],t0:performance.now()};sel=-1;(function f(){draw();if(HINT&&performance.now()-HINT.t0<2400)requestAnimationFrame(f);else{HINT=null;draw()}})()});
 }
-function csExtra(){if(A)return;if(T.length>=Math.min(3+Math.floor((csLv-1)/2),8)+4){toast('No more extra tubes');return}T.push([]);size();draw()}
-function csUndo(){if(A)return;if(!H.length){toast('No move to undo');return}perk(()=>{T=JSON.parse(H.pop());sel=-1;size();draw()})}
+function csExtra(){if(A)return;if(T.length>=Math.min(3+Math.floor((csLv-1)/2),8)+4){toast('No more extra tubes');return}perk(()=>{T.push([]);size();draw()})}
+function csUndo(){if(A)return;if(!H.length){toast('No move to undo');return}{T=JSON.parse(H.pop());sel=-1;size();draw()}}
 /* Tile Match */
 const EMO=['🍎','🍋','🍇','🍓','🥕','🍄','⭐','🍒'];
 let TM,TR;
@@ -729,3 +757,4 @@ loadAds();
 </script>
 </body>
 </html>
+
