@@ -117,6 +117,26 @@ body[data-screen="cs"][data-bg="4"]::after{height:30%;background:linear-gradient
 .legal{text-align:center;font-size:12px;color:var(--mute);margin:14px 0 4px}.legal a{color:var(--acc);text-decoration:underline;cursor:pointer}
 a.wide{text-decoration:none;text-align:center}
 .policy{max-height:62vh;overflow-y:auto;font-size:13px;line-height:1.55;text-align:left}.policy h2{font-size:15px;margin:14px 0 4px}.policy a{color:var(--acc)}.policy ul{padding-left:18px;margin:4px 0}
+
+/* ---------- Bottom banner 320x50 ---------- */
+:root{--adh:0px}
+#bnBar{position:fixed;left:0;right:0;bottom:0;z-index:3;display:none;justify-content:center;align-items:flex-start;box-sizing:border-box;height:calc(50px + env(safe-area-inset-bottom,0px));background:#0b0820;border-top:1px solid rgba(255,255,255,.12)}
+#bnBar iframe{display:block;width:320px;height:50px;border:0;margin:0}
+body.hasBn{--adh:calc(50px + env(safe-area-inset-bottom,0px))}
+body.hasBn #bnBar{display:flex}
+body.hasBn #app{height:calc(100dvh - var(--adh) - env(safe-area-inset-top,0px))}
+body.hasBn #toast{bottom:calc(70px + var(--adh))}
+/* ---------- Power-up popup + native banner box ---------- */
+#pwPop{position:fixed;inset:0;z-index:60;background:rgba(10,6,30,.82);display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+.pwBox{background:var(--card);color:var(--ink);border:1.5px solid var(--edge);border-radius:22px;padding:12px;width:min(340px,92vw);box-shadow:0 18px 50px rgba(0,0,0,.5)}
+.pwTop{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;min-height:38px}
+.pwTag{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+.pwTimer,.pwClose{display:inline-flex;align-items:center;gap:6px;padding:6px 14px;border-radius:999px;font-weight:800;font-size:15px}
+.pwTimer{background:#ffc933;color:#3b2a00}
+.pwClose{background:#e5384d;color:#fff;border:1px solid rgba(255,255,255,.5)}
+.pwAd,.nbHost{box-sizing:border-box;border-radius:14px;background:rgba(255,255,255,.96);color:#111;padding:6px;overflow:auto}
+.pwAd{min-height:150px;max-height:60vh}
+.nbHost{margin:10px 0 4px;min-height:120px;max-height:38vh;border:1.5px solid var(--edge)}
 </style>
 </head>
 <body>
@@ -126,6 +146,7 @@ a.wide{text-decoration:none;text-align:center}
 </div>
 <div id="modal" hidden><div class="box" id="mbody"></div></div>
 <div id="toast"></div>
+<div id="bnBar"></div>
 <script>
 const $=s=>document.querySelector(s);
 const main=$('#main');
@@ -147,7 +168,7 @@ function hub(){document.body.dataset.screen='home';
 }
 function win(g){
   S.coins+=20;S[g]++;save();coins();sfx('win');
-  modal(`<h2>Level clear! 🎉</h2><p>+20 🪙</p><button class="wide" id="nx">Next level</button>`);
+  modal(`<h2>Level clear! 🎉</h2><p>+20 🪙</p><button class="wide" id="nx">Next level</button>`);endAd();
   $('#nx').onclick=()=>{closeModal();const go=()=>GO[g]();go()};
 }
 /* ---------- Sound (Web Audio, koi file nahi) ---------- */
@@ -425,7 +446,7 @@ function taTap(x,y){
   }
 }
 function dead(){sfx('sad');
-  modal(`<h2>Out of lives 💔</h2><button class="wide" id="a1">♥ +1 life</button><button class="wide alt" id="a2">Restart level</button>`);
+  modal(`<h2>Out of lives 💔</h2><button class="wide" id="a1">♥ +1 life</button><button class="wide alt" id="a2">Restart level</button>`);endAd();
   $('#a1').onclick=()=>{closeModal();hp=1;drawTA()};
   $('#a2').onclick=()=>{closeModal();ta()};
 }
@@ -452,41 +473,86 @@ function fit(){
 new MutationObserver(()=>requestAnimationFrame(fit)).observe(main,{childList:true});
 window.addEventListener('resize',()=>requestAnimationFrame(fit));
 /* ---------- AD icons + new games ---------- */
-/* ---------- Rewarded perks: Smartlink naye tab me + reward ---------- */
-const SMARTLINK='https://asiafilm.org/4/169b3d39572124c43459c2cdc30537a1';
-function openSmartlink(){
-  try{
-    const a=document.createElement('a');
-    a.href=SMARTLINK;a.target='_blank';a.rel='noopener noreferrer';a.style.display='none';
-    document.body.appendChild(a);a.click();document.body.removeChild(a);
-    return true;
-  }catch(e){return false}
-}
+/* ---------- Ads: bottom banner 320x50, native banner, power-up popup ---------- */
+const NATIVE_ID='container-f349b6092e1d5a679a015cf0c7b00bb6';
+const NATIVE_SRC='https://bauval.org/21/f349b6092e1d5a679a015cf0c7b00bb6';
+const PW_WAIT=5; /* seconds before Close appears */
 let perkBusy=false;
+const adsOn=()=>!!S.adsOk&&!S.noAds;
+
+/* 320x50 bottom banner (consent ke baad, No Ads Pass me nahi) */
+function loadBanner(){
+  if(!adsOn()||document.getElementById('bnFrame'))return;
+  const f=document.createElement('iframe');
+  f.id='bnFrame';f.title='Ad';f.width=320;f.height=50;f.scrolling='no';f.setAttribute('frameborder','0');
+  f.srcdoc='<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;padding:0;overflow:hidden;background:transparent}</style></head><body>'+
+    '<script>atOptions={"key":"0f338bc4dc75000b38d86509bf06c58c","format":"iframe","height":50,"width":320,"params":{}};<\/script>'+
+    '<script data-cfasync="false" src="https://bauval.org/22/0f338bc4dc75000b38d86509bf06c58c"><\/script></body></html>';
+  $('#bnBar').appendChild(f);
+  document.body.classList.add('hasBn');
+  window.dispatchEvent(new Event('resize'));
+}
+
+/* Native Banner: ek hi container ID hai, isliye har baar naye host me move karke script dobara chalate hain */
+function showNative(host){
+  if(!adsOn()||!host)return false;
+  const old=document.getElementById(NATIVE_ID);if(old)old.remove();
+  document.querySelectorAll('script[data-native]').forEach(x=>x.remove());
+  const c=document.createElement('div');c.id=NATIVE_ID;
+  host.appendChild(c);
+  const sc=document.createElement('script');
+  sc.async=true;sc.setAttribute('fetchpriority','high');sc.setAttribute('data-cfasync','false');sc.setAttribute('data-native','1');
+  sc.src=NATIVE_SRC;
+  document.body.appendChild(sc);
+  return true;
+}
+/* Level Complete / Game Over (modal) me score ke neeche Native Banner */
+function endAd(){
+  if(!adsOn())return;
+  const mb=$('#mbody'),h=document.createElement('div');
+  h.className='nbHost';
+  const first=mb.querySelector('button');
+  first?mb.insertBefore(h,first):mb.appendChild(h);
+  showNative(h);
+}
+/* Hint / Extra Tube / Undo: 5s timer -> Close -> power-up */
+function powerPopup(onDone){
+  const wrap=document.createElement('div');
+  wrap.id='pwPop';wrap.setAttribute('role','dialog');wrap.setAttribute('aria-modal','true');
+  wrap.innerHTML='<div class="pwBox"><div class="pwTop"><span class="pwTag">Sponsored</span><span class="pwSlot"><span class="pwTimer">Reward in <b>'+PW_WAIT+'</b>s</span></span></div><div class="pwAd"></div></div>';
+  document.body.appendChild(wrap);
+  showNative(wrap.querySelector('.pwAd'));
+  const slot=wrap.querySelector('.pwSlot'),t0=Date.now();
+  let iv=0,closed=false;
+  const close=()=>{
+    if(closed)return;closed=true;clearInterval(iv);
+    const old=document.getElementById(NATIVE_ID);if(old)old.remove();
+    document.querySelectorAll('script[data-native]').forEach(x=>x.remove());
+    wrap.remove();
+    onDone();
+  };
+  const tick=()=>{
+    const left=Math.ceil(PW_WAIT-(Date.now()-t0)/1000);
+    if(left>0){const b=slot.querySelector('b');if(b)b.textContent=left;return}
+    clearInterval(iv);
+    slot.innerHTML='<button type="button" class="pwClose">\u2715 Close</button>';
+    slot.querySelector('button').onclick=close;
+  };
+  iv=setInterval(tick,250);
+}
 const perk=cb=>{
   if(perkBusy)return;
-  /* No Ads Pass ya consent nahi hone par link nahi khulega, reward phir bhi milega */
-  if(!S.adsOk||S.noAds){cb();return}
+  /* No Ads Pass ya consent nahi hone par popup nahi khulega, power-up phir bhi milega */
+  if(!adsOn()){cb();return}
   perkBusy=true;
-  const opened=openSmartlink();
-  let done=false,tm=0;
-  const give=()=>{
-    if(done)return;done=true;perkBusy=false;
-    clearTimeout(tm);document.removeEventListener('visibilitychange',onVis);
-    cb();
-  };
-  /* Player ad-tab se wapas aaye tabhi reward dikhe (hint animation tab miss na ho) */
-  const onVis=()=>{if(!document.hidden)setTimeout(give,250)};
-  document.addEventListener('visibilitychange',onVis);
-  /* Agar tab nahi badla (WebView/background tab), to turant reward */
-  tm=setTimeout(()=>{if(!document.hidden||!opened)give()},1500);
+  powerPopup(()=>{perkBusy=false;cb()});
 };
 function icos(a){return '<div class="icos">'+a.map(x=>`<div class="ic"><button class="ico" onclick="${x[2]}">${x[0]}</button><small>${x[1]}</small></div>`).join('')+'</div>'}
 const GO={cl:()=>cs(),tl:()=>ta(),tm:()=>tm(),mm:()=>mm(),bb:()=>bb(),g2:()=>g2()};
 const GAMES=[['cs','🧪','Color Sort','cl'],['ta','👆','Tap Away','tl'],['tm','🧩','Tile Match','tm'],['mm','🃏','Memory Match','mm'],['bb','🟦','Block Blast','bb'],['g2','🔢','2048 Merge','g2']];
 const lab=k=>(k==='bb'||k==='g2')?'Best '+(S[k]||0):'Level '+(S[k]||1);
 function bar(t,f){return `<div class="bar"><button class="ghost" onclick="hub()">←</button><span>${t}</span><button class="ghost" onclick="${f}()">↻</button></div>`}
-function over(name,score,key){S[key]=Math.max(S[key]||0,score);save();modal(`<h2>${name}</h2><p>Score: ${score}</p><p>Best: ${S[key]}</p><button class="wide" id="ag">Play again</button>`);$('#ag').onclick=()=>{closeModal();GO[key]()}}
+function over(name,score,key){S[key]=Math.max(S[key]||0,score);save();modal(`<h2>${name}</h2><p>Score: ${score}</p><p>Best: ${S[key]}</p><button class="wide" id="ag">Play again</button>`);endAd();$('#ag').onclick=()=>{closeModal();GO[key]()}}
 /* Color Sort hint / extra tube / undo */
 function csHint(){
   if(A)return;let m=null;
@@ -497,7 +563,7 @@ function csHint(){
   perk(()=>{HINT={a:m[0],b:m[1],t0:performance.now()};sel=-1;(function f(){draw();if(HINT&&performance.now()-HINT.t0<2400)requestAnimationFrame(f);else{HINT=null;draw()}})()});
 }
 function csExtra(){if(A)return;if(T.length>=Math.min(3+Math.floor((csLv-1)/2),8)+4){toast('No more extra tubes');return}perk(()=>{T.push([]);size();draw()})}
-function csUndo(){if(A)return;if(!H.length){toast('No move to undo');return}{T=JSON.parse(H.pop());sel=-1;size();draw()}}
+function csUndo(){if(A)return;if(!H.length){toast('No move to undo');return}perk(()=>{T=JSON.parse(H.pop());sel=-1;size();draw()})}
 /* Tile Match */
 const EMO=['🍎','🍋','🍇','🍓','🥕','🍄','⭐','🍒'];
 let TM,TR;
@@ -511,7 +577,7 @@ function tmHint(){
 function tmTap(i){
   if(TR.length>=7)return;const k=TM.splice(i,1)[0],p=TR.lastIndexOf(k);TR.splice(p<0?TR.length:p+1,0,k);sfx('pop');drawTM();
   if(TR.filter(x=>x===k).length>=3)setTimeout(()=>{TR=TR.filter(x=>x!==k);sfx('coin');drawTM();if(!TM.length&&!TR.length)win('tm')},260);
-  else if(TR.length>=7)setTimeout(()=>{sfx('sad');modal('<h2>Tray full</h2><button class="wide" id="rt">Try again</button>');$('#rt').onclick=()=>{closeModal();tm()}},300);
+  else if(TR.length>=7)setTimeout(()=>{sfx('sad');modal('<h2>Tray full</h2><button class="wide" id="rt">Try again</button>');endAd();$('#rt').onclick=()=>{closeModal();tm()}},300);
 }
 /* Memory Match */
 const AN=['🐶','🐱','🦊','🐼','🐸','🦁','🐙','🦄','🐵','🐯'];
@@ -529,7 +595,7 @@ function mmTap(i){
     if(MM.every(c=>c.s===2))win('mm');else if(mh<1)mmDead()},600)}
 }
 function mmDead(){sfx('sad');
-  modal(`<h2>Out of lives 💔</h2><button class="wide" id="a1">♥ +1 life</button><button class="wide alt" id="a2">Restart level</button>`);
+  modal(`<h2>Out of lives 💔</h2><button class="wide" id="a1">♥ +1 life</button><button class="wide alt" id="a2">Restart level</button>`);endAd();
   $('#a1').onclick=()=>{closeModal();mh=1;drawMM()};
   $('#a2').onclick=()=>{closeModal();mm()};
 }
@@ -740,7 +806,7 @@ function privacyUI(){
 function consentUI(){
   modal(`<h2>Ads &amp; Privacy</h2><p style="font-size:14px;line-height:1.5">Brain Zap is free and supported by ads from Adsterra. To show ads, Adsterra may use some information about your device and network, such as your IP address.</p><p style="font-size:12px;color:var(--mute)">This app is not for children under 13. <a onclick="privacyUI()" style="color:var(--acc);text-decoration:underline;cursor:pointer">Privacy Policy</a></p><button class="wide" id="c1">OK</button>`);
   $('#mbody').style.width='min(400px,95vw)';
-  $('#c1').onclick=()=>{S.adsOk=Date.now();save();closeModal();loadAds()};
+  $('#c1').onclick=()=>{S.adsOk=Date.now();save();closeModal();loadAds();loadBanner()};
 }
 if(!S.adsOk)setTimeout(consentUI,500);
 hub();
@@ -754,7 +820,7 @@ function loadAds(){
   document.body.appendChild(s);
 }
 loadAds();
+loadBanner();
 </script>
 </body>
 </html>
-
